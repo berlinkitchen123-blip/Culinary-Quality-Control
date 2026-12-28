@@ -23,6 +23,9 @@ const START = {
     'munichbellabona@gmail.com', 'ivanbellabona@gmail.com', 'dhirajrathod193@gmail.com']
 }
 const key = email => email.trim().toLowerCase().replaceAll('.', ',')
+// Anyone with a verified company address gets in as Operator, unless a manager set another role or disabled them.
+const company = u => u.emailVerified && u.email.toLowerCase().endsWith('@bellabona.com')
+const access = (people, u) => people[key(u.email)] || (company(u) ? { name: u.email.toLowerCase(), role: 'Operator', active: true } : null)
 const read = async path => (await get(ref(db, path))).val()
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })
 let me = null, base, watching = '', stopWatch = () => {}
@@ -44,7 +47,7 @@ function watch(day) {
 window.api = async (url, b) => {
   const u = new URL(url, location.origin), now = today(), day = u.searchParams.get('day') || now
   if (u.pathname === '/photo') return await read('haccp/photos/' + u.searchParams.get('id')) || {}
-  const people = await team(), account = people[key(me.email)]
+  const people = await team(), account = access(people, me)
   if (!account?.active) { location.reload(); throw Error('Access disabled') }
   const user = { name: me.displayName || me.email, role: account.role }
   if (u.pathname === '/state') {
@@ -110,9 +113,13 @@ function gate(text, button) {
 onAuthStateChanged(auth, async user => {
   if (me) return location.reload()
   if (!user) return gate('Sign in with your work Google account.', 'Sign in with Google')
+  let people, account
   try {
-    if (!(await team())[key(user.email)]?.active) return gate(user.email + ' has no access. Ask a manager to add it.', 'Use another account')
+    people = await team(); account = access(people, user)
+    if (!account?.active) return gate(user.email + ' has no access. Ask a manager to add it.', 'Use another account')
   } catch (e) { return gate('Database not reachable: ' + e.message, 'Sign out') }
   me = user
+  // List new company users on the Team page so managers can change or disable them
+  if (!people[key(user.email)]) await update(ref(db, 'haccp/users'), { [key(user.email)]: account }).catch(() => {})
   const s = document.createElement('script'); s.src = 'app.js'; document.body.append(s)
 })

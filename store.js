@@ -1,11 +1,11 @@
-/* HACCP Hub data layer: Google sign-in + Firebase Realtime Database.
+/* HACCP Hub data layer: email and password sign-in + Firebase Realtime Database.
    /haccp/events/{day}/{id}   shift records        /haccp/open/{id}     unresolved issues
    /haccp/plans/{clip}        site procedures      /haccp/photos/{id}   before/after photos
-   /haccp/users/{email key}   team access          /haccp/seq           record number counter
+   /haccp/seq                 record number counter
    /haccp-videos/data/{id} MP4 as base64           /haccp-videos/index  size + sha256 per clip */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js'
 import { getDatabase, ref, get, update, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js'
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js'
+import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js'
 
 const app = initializeApp({
   apiKey: 'AIzaSyBUnQgO6BS3F4Hl8Oj6S9iu0exGaLZgNbI',
@@ -16,25 +16,14 @@ const app = initializeApp({
 })
 const db = getDatabase(app), auth = getAuth(app)
 
-// Starting access. Managers can add, change or disable people on the Team page.
-const START = {
-  Manager: ['patelharsh513@gmail.com', 'harsh@bellabona.com', 'berlinkitchen123@gmail.com'],
-  Operator: ['bellabonaberlin@gmail.com', 'bellabonaberlin24@gmail.com', 'pandyanamrata26@gmail.com',
-    'munichbellabona@gmail.com', 'ivanbellabona@gmail.com', 'dhirajrathod193@gmail.com']
-}
-const key = email => email.trim().toLowerCase().replaceAll('.', ',')
-// Anyone with a verified company address gets in as Operator, unless a manager set another role or disabled them.
-const company = u => u.emailVerified && u.email.toLowerCase().endsWith('@bellabona.com')
-const access = (people, u) => people[key(u.email)] || (company(u) ? { name: u.email.toLowerCase(), role: 'Operator', active: true } : null)
+// Only these accounts may enter. Passwords live in Firebase Authentication, never in this code.
+// Anyone can register an address with Firebase, so never add one here before its account exists.
+const MANAGERS = ['harsh@bellabona.com']
+const allowed = u => MANAGERS.includes((u.email || '').toLowerCase())
 const read = async path => (await get(ref(db, path))).val()
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })
 let me = null, base, watching = '', stopWatch = () => {}
 
-async function team() {
-  const all = {}
-  for (const role in START) for (const e of START[role]) all[key(e)] = { name: e, role, active: true }
-  return Object.assign(all, await read('haccp/users'))
-}
 function watch(day) {
   if (watching === day) return
   stopWatch(); watching = day
@@ -47,19 +36,15 @@ function watch(day) {
 window.api = async (url, b) => {
   const u = new URL(url, location.origin), now = today(), day = u.searchParams.get('day') || now
   if (u.pathname === '/photo') return await read('haccp/photos/' + u.searchParams.get('id')) || {}
-  const people = await team(), account = access(people, me)
-  if (!account?.active) { location.reload(); throw Error('Access disabled') }
-  const user = { name: me.displayName || me.email, role: account.role }
+  const user = { name: me.displayName || me.email, role: 'Manager' }
   if (u.pathname === '/state') {
     base ??= await (await fetch('data.json')).json()
     const [events, open, plans] = await Promise.all([read('haccp/events/' + day), read('haccp/open'), read('haccp/plans')])
     watch(day)
     const list = x => Object.values(x || {}).sort((a, b) => a.id - b.id)
-    return structuredClone({ ...base, user, events: list(events), issues: list(open), plans: list(plans), day, today: now, users: Object.values(people) })
+    return structuredClone({ ...base, user, events: list(events), issues: list(open), plans: list(plans), day, today: now })
   }
   const { action, k, note = '' } = b
-  if (!['Issue', 'Done'].includes(action) && user.role !== 'Manager') throw Error('Manager only')
-  if (action === 'Disabled' && key(k) === key(me.email)) throw Error('You cannot disable your own account')
   const recordDay = action === 'Verified' ? day : now
   if (['Done', 'Verified'].includes(action)) {
     const same = Object.values(await read('haccp/events/' + recordDay) || {})
@@ -73,8 +58,6 @@ window.api = async (url, b) => {
   if (action === 'Issue') w['open/' + id] = event
   if (action === 'Resolved') w['open/' + k] = null
   if (action === 'Plan') w['plans/' + k] = event
-  if (action === 'Account') w['users/' + key(k)] = { name: k.trim().toLowerCase(), role: note, active: true }
-  if (action === 'Disabled') w['users/' + key(k)] = { ...people[key(k)], active: false }
   if (hasPhoto) w['photos/' + id] = { beforePic: b.beforePic || null, afterPic: b.afterPic || null }
   await update(ref(db, 'haccp'), w)
   return { id }
@@ -99,27 +82,28 @@ async function loadVideo(id) {
 }
 
 window.logout = () => signOut(auth)
-function gate(text, button) {
-  document.getElementById('root').innerHTML = '<div class="card login"><h2>BELLABONA HACCP Hub</h2><p id=gatetext></p><button class=primary id=gate></button></div>'
-  document.getElementById('gatetext').textContent = text
-  const b = document.getElementById('gate')
-  b.textContent = button
-  b.onclick = async () => {
-    if (auth.currentUser) return signOut(auth)
-    const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' })
-    try { await signInWithPopup(auth, p) } catch (e) { document.getElementById('gatetext').textContent = e.message }
+function gate(text = '') {
+  document.getElementById('root').innerHTML = `<form class="card login" id=signin><h2>BELLABONA HACCP Hub</h2>
+    <label>Email<input type=email name=email autocomplete=username required></label>
+    <label>Password<input type=password name=password autocomplete=current-password required></label>
+    <p id=gatetext role=alert></p><button class=primary>Sign in</button></form>`
+  const msg = document.getElementById('gatetext'), form = document.getElementById('signin')
+  msg.textContent = text
+  form.onsubmit = async e => {
+    e.preventDefault()
+    const b = form.querySelector('button')
+    b.disabled = true; msg.textContent = ''
+    try { await signInWithEmailAndPassword(auth, form.email.value.trim(), form.password.value) } catch (x) {
+      msg.textContent = x.code === 'auth/network-request-failed' ? 'No connection. Try again.'
+        : x.code === 'auth/too-many-requests' ? 'Too many attempts. Wait a few minutes.' : 'Email or password is wrong.'
+    }
+    b.disabled = false
   }
 }
 onAuthStateChanged(auth, async user => {
   if (me) return location.reload()
-  if (!user) return gate('Sign in with your work Google account.', 'Sign in with Google')
-  let people, account
-  try {
-    people = await team(); account = access(people, user)
-    if (!account?.active) return gate(user.email + ' has no access. Ask a manager to add it.', 'Use another account')
-  } catch (e) { return gate('Database not reachable: ' + e.message, 'Sign out') }
+  if (!user) return document.getElementById('signin') || gate()
+  if (!allowed(user)) { await signOut(auth); return gate('This account has no access.') }
   me = user
-  // List new company users on the Team page so managers can change or disable them
-  if (!people[key(user.email)]) await update(ref(db, 'haccp/users'), { [key(user.email)]: account }).catch(() => {})
   const s = document.createElement('script'); s.src = 'app.js'; document.body.append(s)
 })

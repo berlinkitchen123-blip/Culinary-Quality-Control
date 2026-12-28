@@ -10,7 +10,7 @@ async function refresh(){
  s=r;date=s.day;m=s.user.role==='Manager'
  s.zones.push('Daily hygiene · EN / DE');s.tasks.push(s.checks.map(x=>x.join(' / ')))
  $('who').innerHTML=esc(s.user.name)+' · '+s.user.role+' '+btn('Sign out','logout','pink')
- const tabs=['Zones','Daily checks','Issues','Training','Records',...(m?['QR codes','Team']:[])]
+ const tabs=['Zones','Daily checks','Issues','Training','Records',...(m?['QR codes']:[])]
  root.innerHTML='<nav>'+tabs.map(t=>btn(t+(t==='Issues'?' · '+s.issues.length:''),'tab:'+t,page===t?'on':'')).join('')+'</nav><div class=row><small>MUNICH · FELDKIRCHEN / PILOT</small><span class=push></span>'+( ['Zones','Records','Daily checks'].includes(page)?`<input aria-label="Work date" type=date id=date max="${s.today}" value="${date}">`+btn('Today','today'):'')+'</div><section id=body></section>'
  const body=$('body')
  if(page==='Zones'&&z===null)dashboard(body)
@@ -18,7 +18,6 @@ async function refresh(){
  else if(page==='Training')training(body)
  else if(page==='Issues')body.innerHTML='<h1>Open issues</h1><p>Across all dates · notify the shift lead directly.</p>'+(s.issues.map(e=>line(e,m?btn('Record recheck','resolve:'+e.id):'')).join('')||'No unresolved issues.')
  else if(page==='Records')body.innerHTML='<h1>Shift records</h1>'+btn('Print / PDF','print')+(s.events.slice().reverse().map(e=>line(e,e.hasPhoto?btn('Evidence','photo:'+e.id):'')).join('')||'<p>No entries for this day.</p>')
- else if(page==='Team')body.innerHTML='<h1>Team access</h1>'+btn('Add account','add','primary')+s.users.map(u=>`<div class="row line"><div>${esc(u.name)} · ${u.role}</div>${u.active?btn('Disable','disable:'+u.name):'Disabled'}</div>`).join('')
  else body.innerHTML='<h1>Zone QR codes</h1><p class=hide>Scan to open a zone. The device must be signed in.</p>'+btn('Print','print')+'<div class=grid>'+s.zones.slice(0,8).map((t,i)=>`<div class="card qr"><b>BELLABONA · ${t}</b><img alt="Zone QR" src="${qrURL(i)}"></div>`).join('')+'</div>'
 }
 function label(k){let [a,b]=k.split('.');return s.zones[a]+' · '+s.tasks[a][b].replace(/^\*/,'')}
@@ -121,8 +120,6 @@ async function run(a){
  if(act==='replay'){const v=$('film');if(v.error)v.load();v.currentTime=0;$('played').textContent='';return v.play()}
  if(['items','walk','clear'].includes(act)){if(act!=='clear')walk=act==='walk';query=area='';return training($('body'))}
  if(act==='photo'){let p=await api('/photo?id='+k);modal.innerHTML=['beforePic','afterPic'].map((key,j)=>p[key]?'<b>'+(j?'After':'Before')+'</b><img src="'+p[key]+'">':'').join('')||'<p>No photos attached.</p>';modal.innerHTML+=btn('Close','close');return modal.showModal()}
- if(act==='add')return form('New team member','Account','','<label>Google email<input id=newname type=email required></label><label>Role<select name=note><option>Operator</option><option>Manager</option></select></label><p>They sign in with this Google account. Adding an existing email changes its role.</p>')
- if(act==='disable')return form('Disable '+k+'?','Disabled',k,'Access will end immediately.')
  if(act==='verify')return form('Verify '+s.zones[z]+'?','Verified',z,'I inspected this zone in person for '+date+'.')
  if(act==='plan'){$('film').pause();modal.className='';return form('Approved site instructions','Plan',k,'<label>Product, dilution, contact time, PPE, cloth or paper, method and document reference<textarea name=note required rows=8>'+esc(s.plans.findLast(e=>e.k===k)?.note||'')+'</textarea></label>')}
  if(act==='resolve')return form('Issue #'+k+' · recheck','Resolved',k,'<label>Owner, corrective action and verified result<textarea name=note required></textarea></label>')
@@ -141,7 +138,7 @@ document.onsubmit=async e=>{
  if(submit)submit.disabled=true
  try{
  {
- if(f.querySelector('#newname'))b.k=$('newname').value; if(b.note!==undefined)b.note=b.note.trim();if(['Plan','Issue','Resolved'].includes(b.action)&&!b.note)throw Error('Please enter details.')
+ if(b.note!==undefined)b.note=b.note.trim();if(['Plan','Issue','Resolved'].includes(b.action)&&!b.note)throw Error('Please enter details.')
  if('beforePic' in b){b.beforePic=await photo(b.beforePic);b.afterPic=await photo(b.afterPic)}
  await api('/event?day='+date,{...b,day:date});if(b.action!=='Plan')modal.close()
  }

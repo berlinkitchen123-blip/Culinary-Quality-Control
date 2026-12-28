@@ -10,11 +10,12 @@ async function refresh(){
  s=r;date=s.day;m=s.user.role==='Manager'
  s.zones.push('Daily hygiene · EN / DE');s.tasks.push(s.checks.map(x=>x.join(' / ')))
  $('who').innerHTML=esc(s.user.name)+' · '+s.user.role+' '+btn('Sign out','logout','pink')
- const tabs=['Zones','Daily checks','Issues','Training','Records',...(m?['QR codes']:[])]
- root.innerHTML='<nav>'+tabs.map(t=>btn(t+(t==='Issues'?' · '+s.issues.length:''),'tab:'+t,page===t?'on':'')).join('')+'</nav><div class=row><small>MUNICH · FELDKIRCHEN / PILOT</small><span class=push></span>'+( ['Zones','Records','Daily checks'].includes(page)?`<input aria-label="Work date" type=date id=date max="${s.today}" value="${date}">`+btn('Today','today'):'')+'</div><section id=body></section>'
+ const tabs=['Zones','Daily checks','Forms','Issues','Training','Records',...(m?['QR codes']:[])]
+ root.innerHTML='<nav>'+tabs.map(t=>btn(t+(t==='Issues'?' · '+s.issues.length:''),'tab:'+t,page===t?'on':'')).join('')+'</nav><div class=row><small>'+(page==='Forms'?'REMSCHEID · RSD':'MUNICH · FELDKIRCHEN / PILOT')+'</small><span class=push></span>'+( ['Zones','Records','Daily checks','Forms'].includes(page)?`<input aria-label="Work date" type=date id=date max="${s.today}" value="${date}">`+btn('Today','today'):'')+'</div><section id=body></section>'
  const body=$('body')
  if(page==='Zones'&&z===null)dashboard(body)
  else if(page==='Zones'||page==='Daily checks')zone(body)
+ else if(page==='Forms')await formsPage(body)
  else if(page==='Training')training(body)
  else if(page==='Issues')body.innerHTML='<h1>Open issues</h1><p>Across all dates · notify the shift lead directly.</p>'+(s.issues.map(e=>line(e,m?btn('Record recheck','resolve:'+e.id):'')).join('')||'No unresolved issues.')
  else if(page==='Records')body.innerHTML='<h1>Shift records</h1>'+btn('Print / PDF','print')+(s.events.slice().reverse().map(e=>line(e,e.hasPhoto?btn('Evidence','photo:'+e.id):'')).join('')||'<p>No entries for this day.</p>')
@@ -110,8 +111,9 @@ function form(title,action,k,fields){
 async function run(a){
  const [act,k]=a.split(':')
  if(act==='logout')return logout()
+ if(['form','fnew','fedit','fdev','fsign','fperiod'].includes(act))return formAct(act,k)
  if(act==='browse'){query=area='';walk=false;return run('tab:Training')}
- if(act==='tab'){window.scrollTo(0,0);page=k;z=k==='Daily checks'?8:null;history.replaceState(null,'',location.pathname)}
+ if(act==='tab'){window.scrollTo(0,0);page=k;formId=null;z=k==='Daily checks'?8:null;history.replaceState(null,'',location.pathname)}
  if(act==='zone'){window.scrollTo(0,0);z=+k;history.replaceState(null,'',location.pathname+'#'+k)}
  if(act==='today')date='';if(act==='print'){await Promise.all(Array.from(document.images).map(im=>im.decode().catch(()=>{})));return window.print()}
  if(act==='close')return modal.close()
@@ -137,6 +139,7 @@ document.onsubmit=async e=>{
  e.preventDefault();const f=e.target,b=Object.fromEntries(new FormData(f)),submit=e.submitter
  if(submit)submit.disabled=true
  try{
+ if(f.id==='hform')return await saveForm(submit?.value==='more')
  {
  if(b.note!==undefined)b.note=b.note.trim();if(['Plan','Issue','Resolved'].includes(b.action)&&!b.note)throw Error('Please enter details.')
  if('beforePic' in b){b.beforePic=await photo(b.beforePic);b.afterPic=await photo(b.afterPic)}

@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id),root=$('root'),modal=$('modal')
-let s,m,page='Zones',z=/^#[0-7]$/.test(location.hash)?+location.hash.slice(1):null,date='',timer
+let s,m,page=/^#[0-7]$/.test(location.hash)||ME.role==='Manager'?'Zones':'My tasks',z=/^#[0-7]$/.test(location.hash)?+location.hash.slice(1):null,date='',timer
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const btn=(t,a,c='')=>`<button type=button class="${c}" data-a="${a}">${t}</button>`
 const clock=t=>new Date(t).toLocaleString('de-DE',{timeZone:'Europe/Berlin'})
@@ -9,13 +9,15 @@ async function refresh(){
  const r=await api('/state?day='+date);if(!r)return
  s=r;date=s.day;m=s.user.role==='Manager'
  s.zones.push('Daily hygiene · EN / DE');s.tasks.push(s.checks.map(x=>x.join(' / ')))
- $('who').innerHTML=esc(s.user.name)+' · '+s.user.role+' '+btn('Sign out','logout','pink')
- const tabs=['Zones','Daily checks','Forms','Issues','Training','Records',...(m?['QR codes']:[])]
- root.innerHTML='<nav>'+tabs.map(t=>btn(t+(t==='Issues'?' · '+s.issues.length:''),'tab:'+t,page===t?'on':'')).join('')+'</nav><div class=row><small>'+(page==='Forms'?'REMSCHEID · RSD':'MUNICH · FELDKIRCHEN / PILOT')+'</small><span class=push></span>'+( ['Zones','Records','Daily checks','Forms'].includes(page)?`<input aria-label="Work date" type=date id=date max="${s.today}" value="${date}">`+btn('Today','today'):'')+'</div><section id=body></section>'
+ $('who').innerHTML=esc(s.user.name)+' · '+s.user.role+' '+(m?'<select id=site aria-label=Branch>'+Object.entries(SITES).map(([k,v])=>`<option value=${k} ${k===currentSite()?'selected':''}>${v[0]}</option>`).join('')+'</select>':'')+btn('Password','mypass')+btn('Sign out','logout','pink')
+ const tabs=['My tasks','Zones','Daily checks','Forms','Issues','Training','Records',...(m?['QR codes','Team & tasks']:[])]
+ root.innerHTML='<nav>'+tabs.map(t=>btn(t+(t==='Issues'?' · '+s.issues.length:''),'tab:'+t,page===t?'on':'')).join('')+'</nav><div class=row><small>'+esc(siteName().toUpperCase())+'</small><span class=push></span>'+( ['Zones','Records','Daily checks','Forms'].includes(page)?`<input aria-label="Work date" type=date id=date max="${s.today}" value="${date}">`+btn('Today','today'):'')+'</div><section id=body></section>'
  const body=$('body')
  if(page==='Zones'&&z===null)dashboard(body)
  else if(page==='Zones'||page==='Daily checks')zone(body)
  else if(page==='Forms')await formsPage(body)
+ else if(page==='My tasks')await myTasks(body)
+ else if(page==='Team & tasks'&&m)await teamPage(body)
  else if(page==='Training')training(body)
  else if(page==='Issues')body.innerHTML='<h1>Open issues</h1><p>Across all dates · notify the shift lead directly.</p>'+(s.issues.map(e=>line(e,m?btn('Record recheck','resolve:'+e.id):'')).join('')||'No unresolved issues.')
  else if(page==='Records')body.innerHTML='<h1>Shift records</h1>'+btn('Print / PDF','print')+(s.events.slice().reverse().map(e=>line(e,e.hasPhoto?btn('Evidence','photo:'+e.id):'')).join('')||'<p>No entries for this day.</p>')
@@ -111,9 +113,10 @@ function form(title,action,k,fields){
 async function run(a){
  const [act,k]=a.split(':')
  if(act==='logout')return logout()
+ if(TEAM_ACTS.includes(act))return teamAct(act,k)
  if(['form','fnew','fedit','fdev','fsign','fperiod'].includes(act))return formAct(act,k)
  if(act==='browse'){query=area='';walk=false;return run('tab:Training')}
- if(act==='tab'){window.scrollTo(0,0);page=k;formId=null;z=k==='Daily checks'?8:null;history.replaceState(null,'',location.pathname)}
+ if(act==='tab'){window.scrollTo(0,0);page=k;if(['My tasks','Team & tasks'].includes(k))date='';formId=null;z=k==='Daily checks'?8:null;history.replaceState(null,'',location.pathname)}
  if(act==='zone'){window.scrollTo(0,0);z=+k;history.replaceState(null,'',location.pathname+'#'+k)}
  if(act==='today')date='';if(act==='print'){await Promise.all(Array.from(document.images).map(im=>im.decode().catch(()=>{})));return window.print()}
  if(act==='close')return modal.close()
@@ -134,11 +137,12 @@ async function photo(f){
  c.width=im.width*ratio;c.height=im.height*ratio;c.getContext('2d').drawImage(im,0,0,c.width,c.height);im.close();return c.toDataURL('image/jpeg',.78)
 }
 document.onclick=e=>{let b=e.target.closest('[data-a]');if(b)run(b.dataset.a).catch(e=>error(e.message))}
-document.onchange=e=>{if(e.target.id==='date'){date=e.target.value;refresh().catch(e=>error(e.message))}}
+document.onchange=e=>{if(e.target.id==='site')return setSite(e.target.value);if(e.target.id==='date'){date=e.target.value;refresh().catch(e=>error(e.message))}}
 document.onsubmit=async e=>{
  e.preventDefault();const f=e.target,b=Object.fromEntries(new FormData(f)),submit=e.submitter
  if(submit)submit.disabled=true
  try{
+ if(TEAM_FORMS.includes(f.id))return await teamSubmit(f.id,b)
  if(f.id==='hform')return await saveForm(submit?.value==='more')
  {
  if(b.note!==undefined)b.note=b.note.trim();if(['Plan','Issue','Resolved'].includes(b.action)&&!b.note)throw Error('Please enter details.')

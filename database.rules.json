@@ -1,0 +1,94 @@
+{
+  "rules": {
+    "haccp": {
+      "users": {
+        ".read": "auth!=null&&root.child('haccp/users/'+auth.uid+'/active').val()===true&&root.child('haccp/users/'+auth.uid+'/role').val()==='Manager'",
+        "$uid": {
+          ".read": "auth!=null&&auth.uid===$uid",
+          ".write": "auth!=null&&root.child('haccp/users/'+auth.uid+'/active').val()===true&&root.child('haccp/users/'+auth.uid+'/role').val()==='Manager'&&$uid!==auth.uid&&newData.exists()",
+          ".validate": "newData.hasChildren(['email','name','role','branch','active'])&&newData.child('role').val().matches(/^(Manager|Operator)$/)&&newData.child('branch').val().matches(/^(remscheid|berlin|munich)$/)&&newData.child('active').isBoolean()"
+        }
+      },
+      "sites": {
+        "$site": {
+          ".read": "auth!=null&&root.child('haccp/users/'+auth.uid+'/active').val()===true&&(root.child('haccp/users/'+auth.uid+'/role').val()==='Manager'||root.child('haccp/users/'+auth.uid+'/branch').val()===$site)",
+          ".validate": "$site.matches(/^(remscheid|berlin|munich)$/)",
+          "events": {
+            "$day": {
+              "$id": {
+                ".write": "auth!=null&&root.child('haccp/users/'+auth.uid+'/active').val()===true&&(root.child('haccp/users/'+auth.uid+'/role').val()==='Manager'||root.child('haccp/users/'+auth.uid+'/branch').val()===$site)&&!data.exists()&&newData.child('uid').val()===auth.uid&&(newData.child('action').val().matches(/^(Done|Issue)$/)||(auth!=null&&root.child('haccp/users/'+auth.uid+'/active').val()===true&&root.child('haccp/users/'+auth.uid+'/role').val()==='Manager'))"
+              }
+            }
+          },
+          "open": {
+            "$id": {
+              ".write": "auth!=null&&root.child('haccp/users/'+auth.uid+'/active').val()===true&&(root.child('haccp/users/'+auth.uid+'/role').val()==='Manager'||root.child('haccp/users/'+auth.uid+'/branch').val()===$site)&&((!data.exists()&&newData.exists())||(!newData.exists()&&(auth!=null&&root.child('haccp/users/'+auth.uid+'/active').val()===true&&root.child('haccp/users/'+auth.uid+'/role').val()==='Manager')))"
+            }
+          },
+          "plans": {
+            "$k": {
+              ".write": "auth!=null&&root.child('haccp/users/'+auth.uid+'/active').val()===true&&root.child('haccp/users/'+auth.uid+'/role').val()==='Manager'&&newData.exists()"
+            }
+          },
+          "photos": {
+            "$id": {
+              ".write": "auth!=null&&root.child('haccp/users/'+auth.uid+'/active').val()===true&&(root.child('haccp/users/'+auth.uid+'/role').val()==='Manager'||root.child('haccp/users/'+auth.uid+'/branch').val()===$site)&&!data.exists()"
+            }
+          },
+          "seq": {
+            ".write": "auth!=null&&root.child('haccp/users/'+auth.uid+'/active').val()===true&&(root.child('haccp/users/'+auth.uid+'/role').val()==='Manager'||root.child('haccp/users/'+auth.uid+'/branch').val()===$site)&&newData.isNumber()&&newData.val()===(data.exists()?data.val():0)+1"
+          },
+          "formSeq": {
+            ".write": "auth!=null&&root.child('haccp/users/'+auth.uid+'/active').val()===true&&(root.child('haccp/users/'+auth.uid+'/role').val()==='Manager'||root.child('haccp/users/'+auth.uid+'/branch').val()===$site)&&newData.isNumber()&&newData.val()===(data.exists()?data.val():0)+1"
+          },
+          "f06Seq": {
+            "$y": {
+              ".write": "auth!=null&&root.child('haccp/users/'+auth.uid+'/active').val()===true&&(root.child('haccp/users/'+auth.uid+'/role').val()==='Manager'||root.child('haccp/users/'+auth.uid+'/branch').val()===$site)&&newData.isNumber()&&newData.val()===(data.exists()?data.val():0)+1"
+            }
+          },
+          "forms": {
+            "$day": {
+              "$form": {
+                "$id": {
+                  ".write": "auth!=null&&root.child('haccp/users/'+auth.uid+'/active').val()===true&&(root.child('haccp/users/'+auth.uid+'/role').val()==='Manager'||root.child('haccp/users/'+auth.uid+'/branch').val()===$site)&&newData.exists()&&(!$form.matches(/^(F-09|F-13|CHK-W|CHK-M)$/)||(auth!=null&&root.child('haccp/users/'+auth.uid+'/active').val()===true&&root.child('haccp/users/'+auth.uid+'/role').val()==='Manager'))&&(!data.exists()?newData.child('uid').val()===auth.uid:(newData.child('uid').val()===data.child('uid').val()&&newData.child('stamp').val()===data.child('stamp').val()&&(!data.child('edits').exists()||newData.child('edits').val()>=data.child('edits').val())))"
+                }
+              }
+            }
+          },
+          "formsTodo": {
+            "$id": {
+              ".write": "auth!=null&&root.child('haccp/users/'+auth.uid+'/active').val()===true&&(root.child('haccp/users/'+auth.uid+'/role').val()==='Manager'||root.child('haccp/users/'+auth.uid+'/branch').val()===$site)"
+            }
+          },
+          "assign": {
+            "$id": {
+              ".write": "auth!=null&&root.child('haccp/users/'+auth.uid+'/active').val()===true&&root.child('haccp/users/'+auth.uid+'/role').val()==='Manager'"
+            }
+          },
+          "assignDone": {
+            "$day": {
+              "$id": {
+                ".write": "auth!=null&&root.child('haccp/users/'+auth.uid+'/active').val()===true&&(root.child('haccp/users/'+auth.uid+'/role').val()==='Manager'||root.child('haccp/users/'+auth.uid+'/branch').val()===$site)&&!data.exists()&&newData.child('uid').val()===auth.uid&&data.parent().parent().parent().child('assign/'+$id+'/uid').val()===auth.uid"
+              }
+            }
+          }
+        }
+      }
+    },
+    "haccp-videos": {
+      ".read": "auth!=null&&root.child('haccp/users/'+auth.uid+'/active').val()===true"
+    },
+    "menus": {
+      ".read": true,
+      ".write": "auth!=null&&auth.token.email_verified===true&&(auth.token.email==='bellabonaberlin@gmail.com'||auth.token.email==='berlinkitchen123@gmail.com'||auth.token.email==='patelharsh513@gmail.com'||auth.token.email==='bellabonaberlin24@gmail.com'||auth.token.email==='harsh@bellabona.com'||auth.token.email==='pandyanamrata26@gmail.com')"
+    },
+    "quality-checks": {
+      ".read": true,
+      ".write": "auth!=null&&auth.token.email_verified===true&&(auth.token.email==='bellabonaberlin@gmail.com'||auth.token.email==='berlinkitchen123@gmail.com'||auth.token.email==='patelharsh513@gmail.com'||auth.token.email==='bellabonaberlin24@gmail.com'||auth.token.email==='harsh@bellabona.com'||auth.token.email==='pandyanamrata26@gmail.com')"
+    },
+    "$other": {
+      ".read": "auth!=null&&auth.token.email_verified===true&&(auth.token.email==='bellabonaberlin@gmail.com'||auth.token.email==='berlinkitchen123@gmail.com'||auth.token.email==='patelharsh513@gmail.com'||auth.token.email==='bellabonaberlin24@gmail.com'||auth.token.email==='harsh@bellabona.com'||auth.token.email==='pandyanamrata26@gmail.com')",
+      ".write": "auth!=null&&auth.token.email_verified===true&&(auth.token.email==='bellabonaberlin@gmail.com'||auth.token.email==='berlinkitchen123@gmail.com'||auth.token.email==='patelharsh513@gmail.com'||auth.token.email==='bellabonaberlin24@gmail.com'||auth.token.email==='harsh@bellabona.com'||auth.token.email==='pandyanamrata26@gmail.com')"
+    }
+  }
+}

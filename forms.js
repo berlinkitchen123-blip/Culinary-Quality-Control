@@ -87,7 +87,7 @@ const FORMS=[
  limits:'About 100 g per component, ≤ –18 °C, kept 7 days.',how:'Every component per production day and every event dish from about 50 guests, in a clean sealed bag with date, component, batch and sample number. The entry stays open until the disposal is signed off. Complaint or suspected case: block the sample, do not discard, inform the HACCP lead.',
  f:[['comp','Component / dish','text',0,1],['batch','Internal batch','text',0,1],['end','End of cooking / assembly','time',0,1],['no','Sample no.','text',0,1],['qty','Quantity g','num',0,1],['freezer','Freezer ID','text',0,1],['temp','Freezer °C','num',0,1],['stored','Stored at','time',0,1],['disc','Discarded on (after 7 days)','date',0,2],['discBy','Discarded by','text',0,2],['remark','Remark','area'],NAME],
  keep:['freezer','temp'],label:v=>`${v.no} · ${v.comp}`,dueDays:7,dueText:'discard sample',check:v=>has(v.temp)&&num(v.temp)>-15?[['bad','Freezer above –15 °C.']]:has(v.temp)&&num(v.temp)>-18?[['warn','Freezer above –18 °C.']]:[]},
-{id:'F-09',t:'Weekly verification',de:'Wöchentliche Verifizierung',cls:'Kitchen Manager',g:'Weekly',
+{id:'F-09',mgr:1,t:'Weekly verification',de:'Wöchentliche Verifizierung',cls:'Kitchen Manager',g:'Weekly',
  limits:'At least three checks observed on site with an evidence note.',how:'On "No": concrete finding, action and deadline, F-06 if safety relevant. Missing records are not filled in afterwards, they are a deviation.',
  f:[...list(WEEKLY,['Yes','No','n.a.']),['dry','Dry store °C','num',0,2],['find','Findings, evidence notes, actions, F-06 no.','area',0,2],NAME],label:v=>WEEKLY.filter(([k])=>v[k]==='Yes').length+' of 12 in order',
  check:v=>[...notOK(WEEKLY,'No','warn','write finding, action and deadline.')(v),...(has(v.dry)&&num(v.dry)>20?[['bad','Dry store above 20 °C.']]:[])]},
@@ -99,17 +99,17 @@ const FORMS=[
  limits:'At least 10 points per session, 2 to 3 h into production, before cleaning.',how:'One entry per point. Non-contact surface positive: deep clean, root cause, 3 negative re-swabs. Food-contact surface positive: clean and disinfect at once, 5 product tests, look-back, Art. 19 check if L. monocytogenes is confirmed. The entry stays open until the lab result is in.',
  f:[['map','Zone map version','text',0,1],['lab','Lab / order no.','text',0,1],['point','Point no.','text',0,1],['loc','Location / surface','text',0,1],['zone','Zone','radio',['1 contact','2 near','3 far'],1],['time','Time','time',0,1],['sample','Lab sample no.','text',0,1],['result','Result','radio',['Negative','Listeria spp.','L. monocytogenes'],2],ACT,NAME],
  keep:['map','lab'],label:v=>`Point ${v.point} · ${v.loc}`+(v.result?' · '+v.result:''),check:v=>v.result&&v.result!=='Negative'?[['bad','Positive sample: F-06, closed by the HACCP lead.']]:[]},
-{id:'CHK-W',t:'Weekly sheet sign-off',de:'Wöchentliche Prüfung je Formular',cls:'Kitchen Manager',g:'Weekly',limits:'The weekly signature at the bottom of each sheet.',how:'One entry per form and week.',
+{id:'CHK-W',mgr:1,t:'Weekly sheet sign-off',de:'Wöchentliche Prüfung je Formular',cls:'Kitchen Manager',g:'Weekly',limits:'The weekly signature at the bottom of each sheet.',how:'One entry per form and week.',
  f:[['form','Form','sel',SIGNED,1],['week','Week no.','text',0,1],['complete','Complete','radio',YN,1],['dev','Deviations with action and F-06','radio',['Yes','n.a.'],1],['nos','F-06 numbers','text'],NAME],keep:['week'],label:v=>`${v.form} · week ${v.week}`,check:v=>v.complete==='No'?[['bad','Missing record: treat it as a deviation.']]:[]},
 {id:'F-08B',t:'Thermometer: monthly calibration',de:'Kalibrierung monatlich',cls:'PRP 10',g:'Monthly',
  limits:'Probe: ice point 0 °C ± 1 °C and about 70 °C ± 1 °C against the reference. Infrared ± 2 °C against the probe.',how:'Reference thermometer with yearly certificate. Fixed displays and loggers against the reference at the warmest point. Out of tolerance: block it and use the reserve probe.',
  f:[['probe','Device ID','text',0,1],['type','Type','radio',['Probe','IR','Fixed','Logger'],1],['ice','Ice point °C','num'],['hot','Device reading °C','num',0,1],['ref','Reference reading °C','num',0,1],['refId','Reference ID','text',0,1],['result','Result','radio',['OK','Blocked'],1],ACT,NAME],
  drop:['probe'],keep:['refId'],label:v=>`${v.probe} · ${v.result}`,extra:v=>v.type==='Probe'&&!has(v.ice)&&'the ice point',
  check(v){const o=[],t={Probe:1,IR:2}[v.type];if(v.type==='Probe'&&has(v.ice)&&Math.abs(num(v.ice))>1)o.push(['bad','Ice point out of tolerance.']);if(t&&has(v.hot)&&has(v.ref)&&Math.round(Math.abs(num(v.hot)-num(v.ref))*100)/100>t)o.push(['bad',`More than ${t} °C from the reference.`]);if(v.result==='Blocked')o.push(['bad','Device blocked: F-06 needed.']);return o}},
-{id:'F-13',t:'Personal hygiene audit',de:'Audit persönliche Hygiene',cls:'PRP 5',g:'Monthly',
+{id:'F-13',mgr:1,t:'Personal hygiene audit',de:'Audit persönliche Hygiene',cls:'PRP 5',g:'Monthly',
  limits:'Monthly, unannounced, on a production day, at least every second month on the night shift.',how:'Write area and time, never a person\'s name or a diagnosis. "No" at a food-contact point: correct at once, instruct the same day, F-06 on repeat.',
  f:[['shift','Shift','radio',SHIFT,1],['people','People present (number)','num',0,1],...list(HYG,['Met','Partly','No']),['obs','Observations and actions (anonymous)','area'],['name','Auditor name','text',0,1]],label:v=>HYG.filter(([k])=>v[k]==='Met').length+' of 10 met',check:notOK(HYG,'No','warn','correct at once.')},
-{id:'CHK-M',t:'Monthly HACCP audit',de:'Monatliches Audit',cls:'HACCP lead',g:'Monthly',limits:'The monthly audit line of the HACCP lead on each sheet.',how:'One entry per form and month.',
+{id:'CHK-M',mgr:1,t:'Monthly HACCP audit',de:'Monatliches Audit',cls:'HACCP lead',g:'Monthly',limits:'The monthly audit line of the HACCP lead on each sheet.',how:'One entry per form and month.',
  f:[['form','Form','sel',[...SIGNED,'F-09'],1],['month','Month','text',0,1],['result','Result','radio',['In order','Open points'],1],['open','Open points','area'],NAME],keep:['month'],label:v=>`${v.form} · ${v.month} · ${v.result}`,check:()=>[]},
 {id:'F-06',t:'Deviation and corrective action',de:'Abweichungs- und Korrekturmaßnahmenbericht',cls:'All',g:'When it happens',
  limits:'Close within 5 working days. No root cause, no closure. Unknown value, duration or untrusted probe: product stays blocked, in doubt discard.',
@@ -170,9 +170,9 @@ async function formsPage(el){
    const ok=f.need?f.need.every(x=>got.has(x)):es.length>0
    return btn(`<div class=row><small>${f.id} · ${f.cls}</small></div><h3>${f.t}</h3><p class=muted>${f.de}</p><div class=row>${tag(st,ok?'good':'')}${bad?tag('F-06 needed','bad'):''}</div>`,'form:'+f.id,'card')
   }
-  el.innerHTML=`<h1>HACCP forms</h1><div class=draft><b>V16 draft v0.5 (EN), site RSD Remscheid.</b> Not in force until the Managing Director signs V16. Until then ICO-001 applies.</div>`+
+  el.innerHTML=`<h1>HACCP forms</h1><div class=draft><b>V16 draft v0.5 (EN), written for site RSD Remscheid.</b> Not in force until the Managing Director signs V16. Until then ICO-001 applies.</div>`+
    (todo.length?`<h2>To finish · ${todo.length}</h2>`+todo.map(entryLine).join(''):'')+
-   ['Daily','Weekly','Monthly','When it happens'].map(g=>`<h2>${g}</h2><div class=grid>${FORMS.filter(f=>f.g===g).map(card).join('')}</div>`).join('')+
+   ['Daily','Weekly','Monthly','When it happens'].map(g=>`<h2>${g}</h2><div class=grid>${FORMS.filter(f=>f.g===g&&(m||!f.mgr)).map(card).join('')}</div>`).join('')+
    `<h2>Paper only for now</h2>${PAPER.map(([c,t,w])=>`<div class=line><b>${c} · ${t}</b><br>Contains ${w}. Stays on paper until the database is locked.</div>`).join('')}`
   return
  }
@@ -192,8 +192,8 @@ function field([k,label,type,opts,need],v){
   :`<input id="${id}" name="${k}" type=${type} autocomplete=off value="${esc(x)}">`
  return `<div data-k="${k}"><label for="${id}">${esc(label)}${n}</label>${inner}</div>`
 }
-const remember=v=>{try{const old=JSON.parse(localStorage.hforms||'{}');for(const k of ['name','probe'])if(v[k])old[k]=v[k];localStorage.hforms=JSON.stringify(old)}catch{}}
-const recall=f=>{try{const o=JSON.parse(localStorage.hforms||'{}');return Object.fromEntries(['name','probe'].filter(k=>o[k]&&!f.drop?.includes(k)&&f.f.some(x=>x[0]===k)).map(k=>[k,o[k]]))}catch{return {}}}
+const remember=v=>{try{const old=JSON.parse(localStorage.hforms||'{}');if(v.probe)old.probe=v.probe;localStorage.hforms=JSON.stringify(old)}catch{}}
+const recall=f=>{try{const o=JSON.parse(localStorage.hforms||'{}');return {name:ME.name,...(o.probe&&!f.drop?.includes('probe')&&f.f.some(x=>x[0]==='probe')?{probe:o.probe}:{})}}catch{return {name:ME.name}}}
 function entryForm(e){
  entry=e;const f=formOf(e.form),fix=e.id&&!e.open
  modal.className='hform'

@@ -1390,6 +1390,7 @@ if(activeCity.slug === 'berlin' || activeCity.slug === 'munich'){
     document.body.appendChild(authOverlay);
 
     function renderSignIn(errMsg){
+        window.__qc_signedInHere = true;
         authOverlay.innerHTML = `
             <div style="font-size:13px;letter-spacing:0.18em;text-transform:uppercase;color:#94a3b8;margin-bottom:10px">Bella &amp; Bona · Culinary QC · ${activeCity.name}</div>
             <h1 style="font-size:26px;font-weight:800;margin:0 0 12px 0;text-align:center">Sign in to continue</h1>
@@ -1424,6 +1425,8 @@ if(activeCity.slug === 'berlin' || activeCity.slug === 'munich'){
         } else if(!ALLOWED_EMAILS.includes((user.email || '').toLowerCase())){
             renderDenied(user);
         } else {
+            // The database only answers signed-in users: load again so all data is read with this login
+            if(window.__qc_signedInHere){ location.reload(); return; }
             authOverlay.remove();
             window.__qc_user = user;
             window.__qc_signOut = () => signOut(auth);

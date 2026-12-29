@@ -11,7 +11,7 @@ function setupPage(el){
   const all=setupList(k)
   return `<h2><span>${t}</span> · ${all.length}</h2>${all.map(x=>`<div class="row line"><div><b>${esc(x.n)}</b>${k==='units'?' <span class=muted>'+esc(x.t)+'</span>':''}</div><span>${k==='dishes'?btn(x.top?'★':'☆','stop:'+x.id,x.top?'on':''):''} ${btn('Remove','sdel:'+k+'/'+x.id)}</span></div>`).join('')}
   <form id=setupadd data-kind=${k} class=row><input type=hidden name=kind value=${k}>${k==='units'?`<select name=type aria-label="Unit type" style="flex:1">${Object.entries(UNIT).map(([u,l])=>`<option value="${u}">${u}</option>`).join('')}</select>`:''}<textarea name=lines rows=2 required aria-label="Names" placeholder="${esc(h)}" style="flex:2;margin:0"></textarea><button class=primary>Add</button></form>`
- }).join('')+`<p>Fridges and thermometers get their own code on the QR codes page.</p>`
+ }).join('')+`<p>Fridges and thermometers get their own code on the QR codes page.</p>`+pdfSetup()
 }
 async function setupSubmit(f,b){
  const have=new Set(setupList(b.kind).map(x=>x.n.toLowerCase())),items=[]

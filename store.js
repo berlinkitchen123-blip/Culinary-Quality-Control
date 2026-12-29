@@ -253,6 +253,28 @@ window.hforms = {
     return hforms.one(path)
   }
 }
+// The official form PDFs: the file is written once and never changes; the setup list says which one is current
+Object.assign(window.hforms, {
+  async template(id) {
+    const box = await globalThis.caches?.open('haccp-pdf-v1').catch(() => null), hit = await box?.match('pdf/' + id)
+    if (hit) return hit.arrayBuffer()
+    needNet()
+    const x = await live(S + 'photos/' + id)
+    if (!x?.pdf) throw Error('The official form PDF could not be loaded.')
+    const bytes = Uint8Array.from(atob(x.pdf), c => c.charCodeAt(0))
+    await box?.put('pdf/' + id, new Response(bytes)).catch(() => {})
+    return bytes.buffer
+  },
+  async setTemplate(lang, name, buf) {
+    needNet()
+    let bin = ''
+    const b = new Uint8Array(buf)
+    for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode(...b.subarray(i, i + 8192))
+    const id = 'pdf-' + lang + '-' + Date.now()
+    await update(ref(db, S + 'photos'), { [id]: { pdf: btoa(bin) } })
+    await setup.set('pdf', lang, { id, n: name })
+  }
+})
 // Fridges, probes, suppliers, dishes and equipment of this branch
 window.setup = {
   add: (kind, items) => { needNet(); return update(ref(db, S + 'plans/setup'), { v: 1, ...Object.fromEntries(items.map(i => [kind + '/' + push(ref(db, S + 'plans/setup')).key, i])) }) },
@@ -306,6 +328,7 @@ window.logout = async () => {
   if (mine().length) await settle()
   if (mine().length) throw Error('Some entries are not sent yet. Connect to the internet before you sign out.')
   await globalThis.caches?.delete(DATA)
+  await globalThis.caches?.delete('haccp-pdf-v1')
   await signOut(auth)
 }
 function gate(text = '') {

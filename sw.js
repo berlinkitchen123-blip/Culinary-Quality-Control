@@ -1,9 +1,9 @@
 /* Keeps the app usable without internet. Always tries the newest version first. */
-const CACHE = 'haccp-shell-v1', SDK = 'https://www.gstatic.com/firebasejs/9.23.0/'
-const SHELL = ['./', 'index.html', 'app.js', 'store.js', 'forms.js', 'team.js', 'setup.js', 'i18n.js', 'qr.js', 'data.json', 'icon.svg', 'manifest.webmanifest']
+const CACHE = 'haccp-shell-v2', SDK = 'https://www.gstatic.com/firebasejs/9.23.0/'
+const SHELL = ['./', 'index.html', 'app.js', 'store.js', 'forms.js', 'team.js', 'setup.js', 'pdf.js', 'pdfmap.json', 'i18n.js', 'qr.js', 'data.json', 'icon.svg', 'manifest.webmanifest']
 const FILES = [...SHELL, ...['firebase-app.js', 'firebase-database.js', 'firebase-auth.js'].map(f => SDK + f)]
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())))
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()))
+self.addEventListener('activate', e => e.waitUntil(Promise.all([self.clients.claim(), caches.delete('haccp-shell-v1')])))
 const shell = new Set(SHELL.map(f => new URL(f, self.registration.scope).pathname))
 async function newest(req, key) {
   const c = await caches.open(CACHE)
@@ -26,5 +26,5 @@ self.addEventListener('fetch', e => {
   if (u.href.startsWith(SDK)) return e.respondWith(stored(e.request))
   if (u.origin !== location.origin) return
   if (shell.has(u.pathname)) return e.respondWith(newest(e.request, u.origin + u.pathname))
-  if (u.pathname.startsWith(new URL('thumb/', self.registration.scope).pathname)) e.respondWith(stored(e.request))
+  if (['thumb/', 'vendor/'].some(d => u.pathname.startsWith(new URL(d, self.registration.scope).pathname))) e.respondWith(stored(e.request))
 })

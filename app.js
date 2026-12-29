@@ -119,7 +119,7 @@ async function run(a){
  if(act==='pad')return pad(k)
  if(SETUP_ACTS.includes(act))return setupAct(act,a.slice(act.length+1))
  if(TEAM_ACTS.includes(act))return teamAct(act,k)
- if(['form','fnew','fedit','fdev','fsign','fperiod','fpick','fnow','fround'].includes(act))return formAct(act,act==='fpick'?a.slice(6):k)
+ if(['form','fnew','fedit','fdev','fsign','fperiod','fpick','fnow','fround','fpdf','fpdfone'].includes(act))return formAct(act,act==='fpick'?a.slice(6):k)
  if(act==='browse'){query=area='';walk=false;return run('tab:Training')}
  if(act==='tab'){window.scrollTo(0,0);page=k;if(['My tasks','Team & tasks'].includes(k))date='';formId=null;z=k==='Daily checks'?8:null;history.replaceState(null,'',location.pathname)}
  if(act==='zone'){window.scrollTo(0,0);z=+k;history.replaceState(null,'',location.pathname+'#'+k)}
@@ -127,7 +127,7 @@ async function run(a){
  if(act==='close')return modal.close()
  if(act==='short'||act==='watch')return playClip(k,act==='watch')
  if(act==='rate'){rate=+k;$('film').playbackRate=rate;$('film').onratechange();return}
- if(act==='replay'){const v=$('film');if(v.error)v.load();v.currentTime=0;$('played').textContent='';return v.play()}
+ if(act==='replay'){const v=$('film');if(v.error)v.load();v.currentTime=0;$('played').textContent='';return v.play().catch(()=>{})}
  if(['items','walk','clear'].includes(act)){if(act!=='clear')walk=act==='walk';query=area='';return training($('body'))}
  if(act==='photo'){let p=await api('/photo?id='+k);modal.innerHTML=['beforePic','afterPic'].map((key,j)=>p[key]?'<b>'+(j?'After':'Before')+'</b><img src="'+p[key]+'">':'').join('')||'<p>No photos attached.</p>';modal.innerHTML+=btn('Close','close');return modal.showModal()}
  if(act==='verify')return form('Verify '+s.zones[z]+'?','Verified',z,'I inspected this zone in person for '+date+'.')

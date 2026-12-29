@@ -159,7 +159,7 @@ function dueText(e){
 }
 function entryLine(e){
  const f=formOf(e.form),bad=problems(e)
- return `<div class="row line"><div><small>${esc(e.form)} · ${e.pending?tag('Not sent yet','warnTag'):'#'+e.id} · ${clock(e.stamp)} · ${esc(e.values.name||'')}</small><br><b>${esc((e.no?e.no+' · ':'')+f.label(e.values))}</b><br>${e.open?tag('Open','warnTag')+' '+esc(dueText(e)):tag('Complete','good')} ${bad.length?e.f06?tag(esc(e.f06),'bad'):tag('F-06 needed','bad'):''}${e.edits?' <small>Changed '+e.edits+'×</small>':''}</div>${bad.length&&!e.f06&&f.id!=='F-06'?btn('Open F-06','fdev:'+ref3(e),'pink'):''}${e.form==='F-06'&&!e.pending&&currentSite()==='remscheid'?btn('PDF','fpdfone:'+ref3(e)):''}${btn(e.open?'Continue':'View / correct','fedit:'+ref3(e),e.open?'primary':'')}</div>`
+ return `<div class="row line"><div><small>${esc(e.form)} · ${e.pending?tag('Not sent yet','warnTag'):'#'+e.id} · ${clock(e.stamp)} · ${esc(e.values.name||'')}</small><br><b>${esc((e.no?e.no+' · ':'')+f.label(e.values))}</b><br>${e.open?tag('Open','warnTag')+' '+esc(dueText(e)):tag('Complete','good')} ${bad.length?e.f06?tag(esc(e.f06),'bad'):tag('F-06 needed','bad'):''}${e.edits?' <small>Changed '+e.edits+'×</small>':''}</div>${bad.length&&!e.f06&&f.id!=='F-06'?btn('Open F-06','fdev:'+ref3(e),'pink'):''}${e.form==='F-06'&&!e.pending?btn('PDF','fpdfone:'+ref3(e)):''}${btn(e.open?'Continue':'View / correct','fedit:'+ref3(e),e.open?'primary':'')}</div>`
 }
 const ref3=e=>[e.day,e.form,e.id].join('/')
 async function formsPage(el){
@@ -173,7 +173,7 @@ async function formsPage(el){
    const ok=f.need?f.need.every(x=>got.has(x)):es.length>0
    return btn(`<div class=row><small>${f.id} · ${f.cls}</small></div><h3>${f.t}</h3>${LANG==='de'?'':'<p class=muted>'+f.de+'</p>'}<div class=row>${tag(st,ok?'good':'')}${bad?tag('F-06 needed','bad'):''}</div>`,'form:'+f.id,'card')
   }
-  el.innerHTML=`<h1>HACCP forms</h1><div class=draft><b>V16 draft v0.5 (EN), written for site RSD Remscheid.</b> Not in force until the Managing Director signs V16. Until then ICO-001 applies.</div>`+
+  el.innerHTML=`<h1>HACCP forms</h1><div class=draft><b>V16 draft v0.5 (EN), written for site RSD Remscheid.</b> Not in force until the Managing Director signs V16. Until then ICO-001 applies.${currentSite()==='remscheid'?'':' <span>Here with the code and address of this kitchen.</span>'}</div>`+
    (todo.length?`<h2>To finish · ${todo.length}</h2>`+todo.map(entryLine).join(''):'')+
    ['Daily','Weekly','Monthly','When it happens'].map(g=>`<h2>${g}</h2><div class=grid>${FORMS.filter(f=>f.g===g&&(m||!f.mgr)).map(card).join('')}</div>`).join('')+
    `<h2>Paper only for now</h2>${PAPER.map(([c,t,w])=>`<div class=line><b>${c} · <span>${t}</span></b><br><span>Stays on paper for now</span> (<span>${w}</span>).</div>`).join('')}`
@@ -182,7 +182,7 @@ async function formsPage(el){
  const f=formOf(id),[a,b]=span(),es=await hforms.range(id,a,b)
  if(page!=='Forms'||formId!==id)return
  el.innerHTML=btn('All forms','tab:Forms')+`<h1>${f.id.startsWith('CHK')?'':f.id+' · '}${f.t}</h1><p>${LANG==='de'?'':f.de+' · '}${f.cls}</p><div class=check><small>LIMITS</small><p>${f.limits}</p></div><details><summary>How to fill in</summary><p>${f.how}</p></details>
- <div class="row hide" style="margin:16px 0">${date===s.today?(id==='F-02'?btn('Fridge round: all units','fround','primary'):'')+btn('+ New entry','fnew:'+id,id==='F-02'?'':'primary'):'<small>New entries only for today. A missing record is a deviation, not filled in later.</small>'}<span class=push></span>${['Day','Week','Month'].map(p=>btn(p,'fperiod:'+p,p===period?'on':'')).join('')}${PDF_PAGE[id]&&currentSite()==='remscheid'?btn('Download PDF','fpdf:'+id):btn('Print list','print')}</div>
+ <div class="row hide" style="margin:16px 0">${date===s.today?(id==='F-02'?btn('Fridge round: all units','fround','primary'):'')+btn('+ New entry','fnew:'+id,id==='F-02'?'':'primary'):'<small>New entries only for today. A missing record is a deviation, not filled in later.</small>'}<span class=push></span>${['Day','Week','Month'].map(p=>btn(p,'fperiod:'+p,p===period?'on':'')).join('')}${!es.length?'':PDF_PAGE[id]?btn('Download PDF','fpdf:'+id):btn('Print list','print')}</div>
  <p><b>${a===b?a:a+' to '+b}</b> · ${es.length} ${es.length===1?'entry':'entries'}</p><div class=screen>${es.map(entryLine).join('')||'<p>No entries.</p>'}</div>
  <table class=sheet><thead><tr><th>Date</th>${id==='F-06'?'<th>No.</th>':''}${f.f.map(x=>'<th>'+esc(x[1])+'</th>').join('')}<th>Status</th><th>F-06</th></tr></thead><tbody>${es.map(e=>`<tr><td>${e.day}</td>${id==='F-06'?'<td>'+esc(e.no)+'</td>':''}${f.f.map(([k])=>'<td>'+esc([].concat(e.values[k]??'').join(', '))+'</td>').join('')}<td>${e.open?'Open':'Complete'}</td><td>${esc(e.f06||(problems(e).length&&id!=='F-06'?'MISSING':''))}</td></tr>`).join('')}</tbody></table>`
 }

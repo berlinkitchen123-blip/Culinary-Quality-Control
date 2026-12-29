@@ -1,7 +1,7 @@
 /* Setup lists (managers), QR codes, scanning, fridge round, number pad, connection status */
 const KINDS={
  units:['Fridges, freezers and dry store','One per line, for example F1'],
- probes:['Thermometers (probes)','One per line, for example RSD-P01'],
+ probes:['Thermometers (probes)','One per line, for example P01'],
  equipment:['Ovens and blast chillers','One per line'],
  suppliers:['Suppliers','One per line'],
  dishes:['Dishes','One per line. Tap the star to show this week\'s dishes first.']}

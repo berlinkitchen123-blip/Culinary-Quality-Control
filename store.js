@@ -22,7 +22,7 @@ const config = {
 const app = initializeApp(config, 'haccp')
 const db = getDatabase(app), auth = getAuth(app)
 
-const SITES = window.SITES = { remscheid: ['Remscheid', 'RSD'], berlin: ['Berlin', 'BER'], munich: ['Munich', 'MUC'] }
+const SITES = window.SITES = { remscheid: ['Remscheid', 'RSD'], berlin: ['Berlin', 'POT'], munich: ['Munich', 'MUC'] }
 let site = null, S = ''
 const live = async path => (await get(ref(db, path))).val()
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })
@@ -271,8 +271,27 @@ Object.assign(window.hforms, {
     const b = new Uint8Array(buf)
     for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode(...b.subarray(i, i + 8192))
     const id = 'pdf-' + lang + '-' + Date.now()
-    await update(ref(db, S + 'photos'), { [id]: { pdf: btoa(bin) } })
-    await setup.set('pdf', lang, { id, n: name })
+    // One upload serves every branch
+    for (const k of Object.keys(SITES)) {
+      await update(ref(db, `haccp/sites/${k}/photos`), { [id]: { pdf: btoa(bin) } })
+      await update(ref(db, `haccp/sites/${k}/plans/setup`), { v: 1, ['pdf/' + lang]: { id, n: name } })
+    }
+  },
+  // A branch without the files gets them from a branch that has them (managers only)
+  async shareTemplates() {
+    needNet()
+    const mine = await live(S + 'plans/setup/pdf') || {}
+    for (const k of Object.keys(SITES)) {
+      const from = `haccp/sites/${k}/`
+      if (from === S) continue
+      for (const [lang, x] of Object.entries(await live(from + 'plans/setup/pdf') || {})) {
+        if (mine[lang]) continue
+        if (!await live(S + 'photos/' + x.id)) await update(ref(db, S + 'photos'), { [x.id]: await live(from + 'photos/' + x.id) })
+        await setup.set('pdf', lang, x)
+        mine[lang] = x
+      }
+    }
+    return mine
   }
 })
 // Fridges, probes, suppliers, dishes and equipment of this branch

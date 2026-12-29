@@ -9,7 +9,7 @@ const SETUP_ACTS=['sdel','stop'],TOUCH=matchMedia('(pointer:coarse)').matches
 function setupPage(el){
  el.innerHTML=`<h1>Setup</h1><p>These lists become buttons in the forms, so nobody has to type. They belong to this branch only.</p>`+Object.entries(KINDS).map(([k,[t,h]])=>{
   const all=setupList(k)
-  return `<h2><span>${t}</span> · ${all.length}</h2>${all.map(x=>`<div class="row line"><div><b>${esc(x.n)}</b>${k==='units'?' <span class=muted>'+esc(x.t)+'</span>':''}</div><span>${k==='dishes'?btn(x.top?'★':'☆','stop:'+x.id,x.top?'on':''):''} ${btn('Remove','sdel:'+k+'/'+x.id)}</span></div>`).join('')}
+  return `<h2><span>${t}</span> · ${all.length}</h2>${all.map(x=>`<div class="row line slim"><div><b>${esc(x.n)}</b>${k==='units'?' <span class=muted>'+esc(x.t)+'</span>':''}</div><span>${k==='dishes'?btn(x.top?'★':'☆','stop:'+x.id,x.top?'on':''):''} ${btn('Remove','sdel:'+k+'/'+x.id)}</span></div>`).join('')}
   <form id=setupadd data-kind=${k} class=row><input type=hidden name=kind value=${k}>${k==='units'?`<select name=type aria-label="Unit type" style="flex:1">${Object.entries(UNIT).map(([u,l])=>`<option value="${u}">${u}</option>`).join('')}</select>`:''}<textarea name=lines rows=2 required aria-label="Names" placeholder="${esc(h)}" style="flex:2;margin:0"></textarea><button class=primary>Add</button></form>`
  }).join('')+`<p>Fridges and thermometers get their own code on the QR codes page.</p>`+pdfSetup()
 }

@@ -9,9 +9,10 @@ async function refresh(){
  const r=await api('/state?day='+date);if(!r)return
  s=r;date=s.day;m=s.user.role==='Manager'
  s.zones.push('Daily hygiene · EN / DE');s.tasks.push(s.checks.map(x=>x.join(' / ')))
- $('who').innerHTML='<button type=button id=net data-a=netinfo></button>'+langPicker()+esc(s.user.name)+' · '+s.user.role+' '+(m?'<select id=site aria-label=Branch>'+Object.entries(SITES).map(([k,v])=>`<option value=${k} ${k===currentSite()?'selected':''}>${v[0]}</option>`).join('')+'</select>':'')+btn('Password','mypass')+btn('Sign out','logout','pink');onNetChange()
+ $('who').innerHTML='<button type=button id=net data-a=netinfo></button>'+(m?'<select id=site aria-label=Branch>'+Object.entries(SITES).map(([k,v])=>`<option value=${k} ${k===currentSite()?'selected':''}>${v[0]}</option>`).join('')+'</select>':'')+'<details id=me><summary><span translate=no>'+esc(s.user.name)+'</span></summary><div><small><span>'+s.user.role+'</span> · <span>'+SITES[currentSite()][0]+'</span></small>'+langPicker()+btn('Change password','mypass')+btn('Sign out','logout','pink')+'</div></details>';onNetChange()
  const tabs=['My tasks','Zones','Daily checks','Forms','Issues','Training','Records',...(m?['QR codes','Setup','Team & tasks']:[])]
- root.innerHTML='<nav>'+tabs.map(t=>btn(t+(t==='Issues'?' · '+s.issues.length:''),'tab:'+t,page===t?'on':'')).join('')+'</nav><div class=row><small>'+esc(siteName().toUpperCase())+'</small><span class=push></span>'+( ['Zones','Records','Daily checks','Forms'].includes(page)?`<input aria-label="Work date" type=date id=date max="${s.today}" value="${date}">`+btn('Today','today'):'')+'</div><section id=body></section>'
+ root.innerHTML='<nav>'+tabs.map(t=>btn(t+(t==='Issues'?' · '+s.issues.length:''),'tab:'+t,page===t?'on':'')).join('')+'</nav><div class="row bar"><small>'+esc(siteName().toUpperCase())+'</small><span class=push></span>'+( ['Zones','Records','Daily checks','Forms'].includes(page)?`<input aria-label="Work date" type=date id=date max="${s.today}" value="${date}">`+btn('Today','today'):'')+'</div><section id=body></section>'
+ requestAnimationFrame(()=>{const strip=root.querySelector('nav'),on=strip?.querySelector('.on');if(on)strip.scrollLeft=on.offsetLeft-(strip.clientWidth-on.offsetWidth)/2})
  const body=$('body')
  if(page==='Zones'&&z===null)dashboard(body)
  else if(page==='Zones'||page==='Daily checks')zone(body)
@@ -163,3 +164,6 @@ document.onsubmit=async e=>{
 }
 refresh().then(scan).catch(e=>error(e.message))
 window.addEventListener('hashchange',()=>scan().catch(e=>error(e.message)))
+
+// The account menu closes when you tap anywhere else
+document.addEventListener('click',e=>{const x=$('me');if(x?.open&&(!x.contains(e.target)||e.target.closest('button')))x.open=false})

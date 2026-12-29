@@ -682,6 +682,8 @@ const DE={
 "No entries in this period, so there is nothing to print.": "Keine Einträge in diesem Zeitraum, es gibt nichts zu drucken.",
 "Here with the code and address of this kitchen.": "Hier mit Kürzel und Adresse dieser Küche.",
 "One per line, for example P01": "Eins pro Zeile, zum Beispiel P01",
+"Change password": "Passwort ändern",
+"(you)": "(du)",
 "Goods receiving": "Wareneingangskontrolle",
 "Storage temperatures": "Lagertemperaturen",
 "Cooking and reheating": "Garen und Wiedererhitzen",

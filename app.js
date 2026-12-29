@@ -9,8 +9,8 @@ async function refresh(){
  const r=await api('/state?day='+date);if(!r)return
  s=r;date=s.day;m=s.user.role==='Manager'
  s.zones.push('Daily hygiene · EN / DE');s.tasks.push(s.checks.map(x=>x.join(' / ')))
- $('who').innerHTML=esc(s.user.name)+' · '+s.user.role+' '+(m?'<select id=site aria-label=Branch>'+Object.entries(SITES).map(([k,v])=>`<option value=${k} ${k===currentSite()?'selected':''}>${v[0]}</option>`).join('')+'</select>':'')+btn('Password','mypass')+btn('Sign out','logout','pink')
- const tabs=['My tasks','Zones','Daily checks','Forms','Issues','Training','Records',...(m?['QR codes','Team & tasks']:[])]
+ $('who').innerHTML='<button type=button id=net data-a=netinfo></button>'+langPicker()+esc(s.user.name)+' · '+s.user.role+' '+(m?'<select id=site aria-label=Branch>'+Object.entries(SITES).map(([k,v])=>`<option value=${k} ${k===currentSite()?'selected':''}>${v[0]}</option>`).join('')+'</select>':'')+btn('Password','mypass')+btn('Sign out','logout','pink');onNetChange()
+ const tabs=['My tasks','Zones','Daily checks','Forms','Issues','Training','Records',...(m?['QR codes','Setup','Team & tasks']:[])]
  root.innerHTML='<nav>'+tabs.map(t=>btn(t+(t==='Issues'?' · '+s.issues.length:''),'tab:'+t,page===t?'on':'')).join('')+'</nav><div class=row><small>'+esc(siteName().toUpperCase())+'</small><span class=push></span>'+( ['Zones','Records','Daily checks','Forms'].includes(page)?`<input aria-label="Work date" type=date id=date max="${s.today}" value="${date}">`+btn('Today','today'):'')+'</div><section id=body></section>'
  const body=$('body')
  if(page==='Zones'&&z===null)dashboard(body)
@@ -18,14 +18,15 @@ async function refresh(){
  else if(page==='Forms')await formsPage(body)
  else if(page==='My tasks')await myTasks(body)
  else if(page==='Team & tasks'&&m)await teamPage(body)
+ else if(page==='Setup'&&m)setupPage(body)
  else if(page==='Training')training(body)
- else if(page==='Issues')body.innerHTML='<h1>Open issues</h1><p>Across all dates · notify the shift lead directly.</p>'+(s.issues.map(e=>line(e,m?btn('Record recheck','resolve:'+e.id):'')).join('')||'No unresolved issues.')
+ else if(page==='Issues')body.innerHTML='<h1>Open issues</h1><p>Across all dates · notify the shift lead directly.</p>'+(s.issues.map(e=>line(e,m&&!e.pending?btn('Record recheck','resolve:'+e.id):'')).join('')||'No unresolved issues.')
  else if(page==='Records')body.innerHTML='<h1>Shift records</h1>'+btn('Print / PDF','print')+(s.events.slice().reverse().map(e=>line(e,e.hasPhoto?btn('Evidence','photo:'+e.id):'')).join('')||'<p>No entries for this day.</p>')
- else body.innerHTML='<h1>Zone QR codes</h1><p class=hide>Scan to open a zone. The device must be signed in.</p>'+btn('Print','print')+'<div class=grid>'+s.zones.slice(0,8).map((t,i)=>`<div class="card qr"><b>BELLABONA · ${t}</b><img alt="Zone QR" src="${qrURL(i)}"></div>`).join('')+'</div>'
+ else qrPage(body)
 }
 function label(k){let [a,b]=k.split('.');return s.zones[a]+' · '+s.tasks[a][b].replace(/^\*/,'')}
 function line(e,extra){let t=['Done','Issue'].includes(e.action)?label(e.k):e.action==='Verified'?s.zones[e.k]:e.action==='Plan'?s.lessons.find(l=>l[0]==e.k)[2]:e.action==='Resolved'?'Issue #'+e.k:e.k
-return `<div class="row line"><div><small>#${e.id} · ${clock(e.stamp)} · ${esc(e.actor)}</small><br><b>${e.action} · ${esc(t)}</b><pre>${esc(e.note)}</pre></div>${extra}</div>`}
+return `<div class="row line"><div><small>${e.pending?tag('Not sent yet','warnTag'):'#'+e.id} · ${clock(e.stamp)} · ${esc(e.actor)}</small><br><b><span>${e.action}</span> · <span>${esc(t)}</span></b><pre>${esc(e.note)}</pre></div>${extra}</div>`}
 const done=k=>s.events.find(e=>e.action==='Done'&&e.k===k),signed=i=>s.events.find(e=>e.action==='Verified'&&e.k==i),issue=k=>s.issues.find(e=>e.k===k&&(date===s.today||date===e.day))
 function dashboard(el){
  let total=0,ccp=0,v=0
@@ -41,7 +42,7 @@ function zone(el){
  const tasks=s.tasks[z],ready=tasks.every((_,j)=>done(z+'.'+j)&&!issue(z+'.'+j)),seal=signed(z)
  el.innerHTML=(z===8?'':btn('All zones','tab:Zones'))+'<h1>'+s.zones[z]+'</h1><p>'+(z===8?'Opening & kitchen, dispatch & closing. Log temperatures separately.':z<5?'Manager walk-through by 16:00.':'Manager walk-through the following morning.')+' Follow the approved site plan.</p>'+(seal?tag('Verified · '+esc(seal.actor)+' · '+clock(seal.stamp),'good'):m&&ready?btn('Verify after walk-through','verify','primary'):'')+tasks.map((t,j)=>{
  const k=z+'.'+j,e=done(k),f=issue(k)
- return `<div class="line row"><div>${t.startsWith('*')?tag('CCP','bad'):''} <b>${esc(t.replace(/^\*/,''))}</b><br>${e?tag(esc(e.actor)+' · '+clock(e.stamp),'good'):''}${f?tag('Issue #'+f.id,'bad'):''}</div>${btn('▶ '+duration(),'watch:'+s.links[z][j],'watch')}${!seal&&!f&&date===s.today?btn('Issue','issue:'+k)+(!e?btn('Done','done:'+k,'primary'):''):''}</div>`
+ return `<div class="line row"><div>${t.startsWith('*')?tag('CCP','bad'):''} <b>${esc(t.replace(/^\*/,''))}</b><br>${e?tag(esc(e.actor)+' · '+clock(e.stamp),'good'):''}${f?tag(f.pending?'Issue, not sent yet':'Issue #'+f.id,'bad'):''}</div>${btn('▶ '+duration(),'watch:'+s.links[z][j],'watch')}${!seal&&!f&&date===s.today?btn('Issue','issue:'+k)+(!e?btn('Done','done:'+k,'primary'):''):''}</div>`
  }).join('')
 }
 let rate=1.25
@@ -54,7 +55,7 @@ function training(el){
  el.innerHTML=`<div class="row heading"><h1>Training shorts</h1><a class=push href="field-guide.pdf" target=_blank rel=noopener>Field guide PDF</a></div>
  <p>One item per clip. Each video stops for your check. Simulated examples • follow your approved site plan.</p>
  <div class=row>${btn('180 items · '+duration(),'items',walk?'':'on')}${btn('Shift walkthrough · '+duration(true),'walk',walk?'on':'')}</div>
- <div class="row filters"><input type=search aria-label="Find a clip" id=search placeholder="Search in English or German" value="${esc(query)}"><select id=area aria-label="Filter by area"><option value="">All areas</option>${[...new Set((walk?s.shift:s.lessons).map(l=>l[1]))].map(t=>'<option '+(area===t?'selected':'')+'>'+esc(t)+'</option>').join('')}</select>${btn('Clear filters','clear')}</div>
+ <div class="row filters"><input type=search aria-label="Find a clip" id=search placeholder="Search in English or German" value="${esc(query)}"><select id=area aria-label="Filter by area"><option value="">All areas</option>${[...new Set((walk?s.shift:s.lessons).map(l=>l[1]))].map(t=>'<option value="'+esc(t)+'" '+(area===t?'selected':'')+'>'+esc(t)+'</option>').join('')}</select>${btn('Clear filters','clear')}</div>
  <div id=total aria-live=polite></div><div class=shorts id=list></div>`
  $('search').oninput=$('area').onchange=()=>{query=$('search').value;area=$('area').value;filterClips()}
  filterClips()
@@ -113,8 +114,12 @@ function form(title,action,k,fields){
 async function run(a){
  const [act,k]=a.split(':')
  if(act==='logout')return logout()
+ if(act==='netinfo')return netDialog()
+ if(act==='netretry'){await net.retry();return netDialog()}
+ if(act==='pad')return pad(k)
+ if(SETUP_ACTS.includes(act))return setupAct(act,a.slice(act.length+1))
  if(TEAM_ACTS.includes(act))return teamAct(act,k)
- if(['form','fnew','fedit','fdev','fsign','fperiod'].includes(act))return formAct(act,k)
+ if(['form','fnew','fedit','fdev','fsign','fperiod','fpick','fnow','fround'].includes(act))return formAct(act,act==='fpick'?a.slice(6):k)
  if(act==='browse'){query=area='';walk=false;return run('tab:Training')}
  if(act==='tab'){window.scrollTo(0,0);page=k;if(['My tasks','Team & tasks'].includes(k))date='';formId=null;z=k==='Daily checks'?8:null;history.replaceState(null,'',location.pathname)}
  if(act==='zone'){window.scrollTo(0,0);z=+k;history.replaceState(null,'',location.pathname+'#'+k)}
@@ -137,12 +142,14 @@ async function photo(f){
  c.width=im.width*ratio;c.height=im.height*ratio;c.getContext('2d').drawImage(im,0,0,c.width,c.height);im.close();return c.toDataURL('image/jpeg',.78)
 }
 document.onclick=e=>{let b=e.target.closest('[data-a]');if(b)run(b.dataset.a).catch(e=>error(e.message))}
-document.onchange=e=>{if(e.target.id==='site')return setSite(e.target.value);if(e.target.id==='date'){date=e.target.value;refresh().catch(e=>error(e.message))}}
+document.onchange=e=>{if(e.target.id==='site')return setSite(e.target.value);if(e.target.classList.contains('lang'))return setLang(e.target.value);if(e.target.id==='date'){date=e.target.value;refresh().catch(e=>error(e.message))}}
 document.onsubmit=async e=>{
  e.preventDefault();const f=e.target,b=Object.fromEntries(new FormData(f)),submit=e.submitter
  if(submit)submit.disabled=true
  try{
  if(TEAM_FORMS.includes(f.id))return await teamSubmit(f.id,b)
+ if(f.id==='setupadd')return await setupSubmit(f,b)
+ if(f.id==='rform')return await saveRound()
  if(f.id==='hform')return await saveForm(submit?.value==='more')
  {
  if(b.note!==undefined)b.note=b.note.trim();if(['Plan','Issue','Resolved'].includes(b.action)&&!b.note)throw Error('Please enter details.')
@@ -154,4 +161,5 @@ document.onsubmit=async e=>{
  if(focusKey){playClip(focusKey,page!=='Training',true)}
  }catch(e){error(e.message)}finally{if(submit)submit.disabled=false}
 }
-refresh().catch(e=>error(e.message))
+refresh().then(scan).catch(e=>error(e.message))
+window.addEventListener('hashchange',()=>scan().catch(e=>error(e.message)))

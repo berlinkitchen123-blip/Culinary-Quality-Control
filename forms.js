@@ -156,7 +156,7 @@ function dueText(e){
 }
 function entryLine(e){
  const f=formOf(e.form),bad=problems(e)
- return `<div class="row line"><div><small>${esc(e.form)} · #${e.id} · ${clock(e.stamp)} · ${esc(e.values.name||'')}</small><br><b>${esc((e.no?e.no+' · ':'')+f.label(e.values))}</b><br>${e.open?tag('Open','warnTag')+' '+esc(dueText(e)):tag('Complete','good')} ${bad.length?e.f06?tag(esc(e.f06),'bad'):tag('F-06 needed','bad'):''}${e.edits?' <small>Changed '+e.edits+'×</small>':''}</div>${bad.length&&!e.f06&&f.id!=='F-06'?btn('Open F-06','fdev:'+ref3(e),'pink'):''}${btn(e.open?'Continue':'View / correct','fedit:'+ref3(e),e.open?'primary':'')}</div>`
+ return `<div class="row line"><div><small>${esc(e.form)} · ${e.pending?tag('Not sent yet','warnTag'):'#'+e.id} · ${clock(e.stamp)} · ${esc(e.values.name||'')}</small><br><b>${esc((e.no?e.no+' · ':'')+f.label(e.values))}</b><br>${e.open?tag('Open','warnTag')+' '+esc(dueText(e)):tag('Complete','good')} ${bad.length?e.f06?tag(esc(e.f06),'bad'):tag('F-06 needed','bad'):''}${e.edits?' <small>Changed '+e.edits+'×</small>':''}</div>${bad.length&&!e.f06&&f.id!=='F-06'?btn('Open F-06','fdev:'+ref3(e),'pink'):''}${btn(e.open?'Continue':'View / correct','fedit:'+ref3(e),e.open?'primary':'')}</div>`
 }
 const ref3=e=>[e.day,e.form,e.id].join('/')
 async function formsPage(el){
@@ -168,28 +168,29 @@ async function formsPage(el){
    const es=all.filter(e=>e.form===f.id),got=new Set(es.map(e=>e.values.shift)),bad=es.filter(e=>problems(e).length&&!e.f06).length
    const st=f.need?f.need.map(x=>x+(got.has(x)?' ✓':' –')).join(' · '):es.length+(es.length===1?' entry':' entries')
    const ok=f.need?f.need.every(x=>got.has(x)):es.length>0
-   return btn(`<div class=row><small>${f.id} · ${f.cls}</small></div><h3>${f.t}</h3><p class=muted>${f.de}</p><div class=row>${tag(st,ok?'good':'')}${bad?tag('F-06 needed','bad'):''}</div>`,'form:'+f.id,'card')
+   return btn(`<div class=row><small>${f.id} · ${f.cls}</small></div><h3>${f.t}</h3>${LANG==='de'?'':'<p class=muted>'+f.de+'</p>'}<div class=row>${tag(st,ok?'good':'')}${bad?tag('F-06 needed','bad'):''}</div>`,'form:'+f.id,'card')
   }
   el.innerHTML=`<h1>HACCP forms</h1><div class=draft><b>V16 draft v0.5 (EN), written for site RSD Remscheid.</b> Not in force until the Managing Director signs V16. Until then ICO-001 applies.</div>`+
    (todo.length?`<h2>To finish · ${todo.length}</h2>`+todo.map(entryLine).join(''):'')+
    ['Daily','Weekly','Monthly','When it happens'].map(g=>`<h2>${g}</h2><div class=grid>${FORMS.filter(f=>f.g===g&&(m||!f.mgr)).map(card).join('')}</div>`).join('')+
-   `<h2>Paper only for now</h2>${PAPER.map(([c,t,w])=>`<div class=line><b>${c} · ${t}</b><br>Contains ${w}. Stays on paper until the database is locked.</div>`).join('')}`
+   `<h2>Paper only for now</h2>${PAPER.map(([c,t,w])=>`<div class=line><b>${c} · <span>${t}</span></b><br><span>Stays on paper for now</span> (<span>${w}</span>).</div>`).join('')}`
   return
  }
  const f=formOf(id),[a,b]=span(),es=await hforms.range(id,a,b)
  if(page!=='Forms'||formId!==id)return
- el.innerHTML=btn('All forms','tab:Forms')+`<h1>${f.id.startsWith('CHK')?'':f.id+' · '}${f.t}</h1><p>${f.de} · ${f.cls}</p><div class=check><small>LIMITS</small><p>${f.limits}</p></div><details><summary>How to fill in</summary><p>${f.how}</p></details>
- <div class="row hide" style="margin:16px 0">${date===s.today?btn('+ New entry','fnew:'+id,'primary'):'<small>New entries only for today. A missing record is a deviation, not filled in later.</small>'}<span class=push></span>${['Day','Week','Month'].map(p=>btn(p,'fperiod:'+p,p===period?'on':'')).join('')}${btn('Print / PDF','print')}</div>
+ el.innerHTML=btn('All forms','tab:Forms')+`<h1>${f.id.startsWith('CHK')?'':f.id+' · '}${f.t}</h1><p>${LANG==='de'?'':f.de+' · '}${f.cls}</p><div class=check><small>LIMITS</small><p>${f.limits}</p></div><details><summary>How to fill in</summary><p>${f.how}</p></details>
+ <div class="row hide" style="margin:16px 0">${date===s.today?(id==='F-02'?btn('Fridge round: all units','fround','primary'):'')+btn('+ New entry','fnew:'+id,id==='F-02'?'':'primary'):'<small>New entries only for today. A missing record is a deviation, not filled in later.</small>'}<span class=push></span>${['Day','Week','Month'].map(p=>btn(p,'fperiod:'+p,p===period?'on':'')).join('')}${btn('Print / PDF','print')}</div>
  <p><b>${a===b?a:a+' to '+b}</b> · ${es.length} ${es.length===1?'entry':'entries'}</p><div class=screen>${es.map(entryLine).join('')||'<p>No entries.</p>'}</div>
  <table class=sheet><thead><tr><th>Date</th>${id==='F-06'?'<th>No.</th>':''}${f.f.map(x=>'<th>'+esc(x[1])+'</th>').join('')}<th>Status</th><th>F-06</th></tr></thead><tbody>${es.map(e=>`<tr><td>${e.day}</td>${id==='F-06'?'<td>'+esc(e.no)+'</td>':''}${f.f.map(([k])=>'<td>'+esc([].concat(e.values[k]??'').join(', '))+'</td>').join('')}<td>${e.open?'Open':'Complete'}</td><td>${esc(e.f06||(problems(e).length&&id!=='F-06'?'MISSING':''))}</td></tr>`).join('')}</tbody></table>`
 }
 function field([k,label,type,opts,need],v){
  const x=v[k]??'',n=need?' <i>'+(need===1?'*':'(to complete)')+'</i>':'',id='x-'+k
  if(type==='radio'||type==='check'||type==='multi')return `<fieldset data-k="${k}"><legend>${esc(label)}${n}</legend>${opts.map(o=>`<label><input type=${type==='multi'?'checkbox':'radio'} name="${k}" value="${esc(o)}" ${[].concat(x).includes(o)?'checked':''}><span>${esc(o)}</span></label>`).join('')}</fieldset>`
- const inner=type==='sel'?`<select id="${id}" name="${k}"><option value="">Choose…</option>${opts.map(o=>`<option ${o===x?'selected':''}>${esc(o)}</option>`).join('')}</select>`
+ const inner=type==='sel'?`<select id="${id}" name="${k}"><option value="">Choose…</option>${opts.map(o=>`<option value="${esc(o)}" ${o===x?'selected':''}>${esc(o)}</option>`).join('')}</select>`
   :type==='area'?`<textarea id="${id}" name="${k}" rows=2>${esc(x)}</textarea>`
   :type==='num'?`<span class=numrow><input id="${id}" name="${k}" inputmode=decimal autocomplete=off value="${esc(x)}"><button type=button data-a="fsign:${k}" aria-label="Plus or minus">±</button></span>`
-  :`<input id="${id}" name="${k}" type=${type} autocomplete=off value="${esc(x)}">`
+  :type==='time'?`<span class=numrow><input id="${id}" name="${k}" type=time value="${esc(x)}"><button type=button data-a="fnow:${k}">Now</button></span>`
+  :`<input id="${id}" name="${k}" type=${type} autocomplete=off value="${esc(x)}">`+(PICK[k]?`<div class=chips data-pick="${k}"></div>`:'')
  return `<div data-k="${k}"><label for="${id}">${esc(label)}${n}</label>${inner}</div>`
 }
 const remember=v=>{try{const old=JSON.parse(localStorage.hforms||'{}');if(v.probe)old.probe=v.probe;localStorage.hforms=JSON.stringify(old)}catch{}}
@@ -202,7 +203,7 @@ function entryForm(e){
  <div id=alerts aria-live=polite></div><p id=warn role=alert></p><div class="row sticky">${e.id?'':'<button name=go value=more>Save + next line</button>'}<button class=primary name=go value=save>Save</button></div>
  ${e.history?`<details><summary>Earlier versions</summary>${Object.values(e.history).map(h=>`<div class=line><small>${clock(h.stamp)} · ${esc(h.why||'continued')}</small><br>${f.f.filter(([k])=>k in h.old).map(([k,l])=>esc(l)+': '+esc([].concat(h.old[k]).join(', ')||'empty')).join('<br>')}</div>`).join('')}</details>`:''}</form>`
  if(!modal.open)modal.showModal()
- modal.scrollTop=0;formLive()
+ modal.scrollTop=0;formLive();document.querySelectorAll('#hform [data-pick]').forEach(x=>chips(x.dataset.pick))
 }
 function formValues(){
  const f=formOf(entry.form),d=new FormData($('hform')),v={}
@@ -216,17 +217,34 @@ function formLive(){
  $('alerts').innerHTML=f.check(v).map(([l,t])=>`<div class="alert ${l}">${l==='bad'?'<b>F-06 needed.</b> ':''}${esc(t)}</div>`).join('')
  return v
 }
-document.addEventListener('input',e=>{if(e.target.form?.id==='hform')formLive()})
+document.addEventListener('input',e=>{const f=e.target.form?.id;if(f==='hform'){formLive();if(PICK[e.target.name]!==undefined)chips(e.target.name)}if(f==='rform')roundLive()})
+// Pick lists: this branch's setup list first, then what was used last on this device
+const PICK={unit:'units',freezer:'units',probe:'probes',supplier:'suppliers',dish:'dishes',comp:'dishes',chiller:'equipment',equip:'equipment',vehicle:'',route:'',client:'',lab:''}
+const setupList=kind=>Object.entries(s.setup[kind]||{}).map(([id,x])=>({id,...x})).sort((a,b)=>(b.top?1:0)-(a.top?1:0)||a.n.localeCompare(b.n,'de',{numeric:true}))
+const used=()=>{try{return JSON.parse(localStorage.hused||'{}')}catch{return {}}}
+function noteUsed(v){const u=used(),b=currentSite();for(const k in PICK)if(typeof v[k]==='string'&&v[k]){const key=b+'/'+(PICK[k]||k);u[key]=[v[k],...(u[key]||[]).filter(x=>x!==v[k])].slice(0,12)}try{localStorage.hused=JSON.stringify(u)}catch{}}
+function picks(k,typed){
+ const kind=PICK[k],all=kind?setupList(kind).filter(x=>k!=='freezer'||x.t==='Freezer'):[],known=new Set(all.map(x=>x.n))
+ const names=[...all.filter(x=>x.top).map(x=>x.n),...(used()[currentSite()+'/'+(kind||k)]||[]).filter(n=>k!=='freezer'||known.has(n)||!all.length),...all.map(x=>x.n)]
+ const q=typed.toLowerCase().trim();return [...new Set(names)].filter(n=>!q||n.toLowerCase().includes(q)).slice(0,q?8:12)
+}
+function chips(k){
+ const box=document.querySelector(`#hform [data-pick="${k}"]`),v=$('x-'+k).value
+ box.innerHTML=picks(k,v).filter(n=>n!==v.trim()).map(n=>btn(esc(n),'fpick:'+k+'/'+esc(n))).join('')
+}
+const hour=()=>+new Date().toLocaleTimeString('en-GB',{timeZone:'Europe/Berlin',hour:'2-digit'}).slice(0,2)
+const nowTime=()=>new Date().toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'})
+const starting=f=>{const x=f.f.find(x=>x[0]==='shift'),h=hour();return {...recall(f),...(x?{shift:h<5||h>=22?(x[3].includes('Night')?'Night':'Late'):h<14?'Early':'Late'}:{})}}
 async function saveForm(next){
  if(formBusy)return
  const e=entry,f=formOf(e.form),v=formLive(),why=$('x-why')?.value.trim()
  for(const [k,l,t] of f.f)if(t==='num'&&v[k]!==''&&!Number.isFinite(num(v[k])))throw Error(l+': please enter a number.')
- const m=missing(f,v,1);if(m.length)throw Error('Please fill in: '+m.join(', '))
+ const m=missing(f,v,1);if(m.length)throw Error('Please fill in: '+m.join('; '))
  if(e.id&&!e.open&&!why)throw Error('Please give the reason for the correction.')
  formBusy=true
  try{
   const open=openNow(f,v),bad=f.check(v).some(x=>x[0]==='bad')
-  const saved=await hforms.save(e,v,{open,bad,why,f06form:f.id==='F-06'});remember(v)
+  const saved=await hforms.save(e,v,{open,bad,why});remember(v);noteUsed(v)
   if(next&&!bad){entryForm({form:f.id,values:{...recall(f),...Object.fromEntries((f.keep||[]).map(k=>[k,v[k]]))}});$('alerts').innerHTML='<div class="alert ok">Saved. Next line:</div>'}
   else if(bad&&!saved.f06&&f.id!=='F-06'){
    modal.className='';modal.innerHTML=`<h2>Saved. A limit was missed.</h2>${f.check(v).filter(x=>x[0]==='bad').map(x=>`<div class="alert bad">${esc(x[1])}</div>`).join('')}<p>This needs a deviation report.</p><div class=row>${btn('Later','close')}${btn('Open F-06 now','fdev:'+ref3(saved),'primary')}</div>`
@@ -237,11 +255,14 @@ async function saveForm(next){
 async function formAct(act,k){
  if(act==='form'){window.scrollTo(0,0);formId=k;return refresh()}
  if(act==='fperiod'){period=k;return refresh()}
- if(act==='fnew')return entryForm({form:k,values:recall(formOf(k))})
+ if(act==='fnew')return entryForm({form:k,values:starting(formOf(k))})
+ if(act==='fround')return round()
+ if(act==='fnow'){$('x-'+k).value=nowTime();return formLive()}
+ if(act==='fpick'){const i=k.indexOf('/'),name=k.slice(0,i),v=k.slice(i+1);$('x-'+name).value=v;const u=name==='unit'&&setupList('units').find(x=>x.n===v);if(u&&$('x-type'))$('x-type').value=u.t;formLive();return chips(name)}
  if(act==='fsign'){const i=$('x-'+k),x=i.value.trim();i.value=/^[-−]/.test(x)?x.slice(1):'-'+x;i.focus();return formLive()}
  const e=await hforms.one(k);if(!e)throw Error('Entry not found.')
  if(act==='fedit')return entryForm(e)
- const f=formOf(e.form),t=new Date().toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin',hour:'2-digit',minute:'2-digit'})
+ const f=formOf(e.form),t=nowTime()
  const P={'F-01':'Receiving','F-02':'Storage','F-03':'Cooking','F-04':'Cooling','F-05':'Hot holding / dispatch','F-08A':'Equipment / probe','F-08B':'Equipment / probe','F-10':'Transport / handover','F-11A':'Allergen / label','F-11B':'Allergen / label','F-15B':'Catering','CHK-W':'Missing record'}
- entryForm({form:'F-06',source:k,values:{...recall(formOf('F-06')),when:t,ref:e.form+' #'+e.id,process:P[e.form]||'Other',critical:f.cls.startsWith('CCP')?'Yes':'',desc:problems(e).map(x=>x[1]).join(' '),product:f.label(e.values),probe:e.values.probe||''}})
+ entryForm({form:'F-06',source:k,values:{...recall(formOf('F-06')),when:t,ref:e.pending?e.form+' · '+f.label(e.values):e.form+' #'+e.id,process:P[e.form]||'Other',critical:f.cls.startsWith('CCP')?'Yes':'',desc:problems(e).map(x=>x[1]).join(' '),product:f.label(e.values),probe:e.values.probe||''}})
 }

@@ -14,7 +14,7 @@ async function myTasks(el){
  const mine=given.filter(a=>a.uid===ME.uid),due=mine.filter(isDue)
  el.innerHTML=`<h1>My tasks today</h1><p>${due.filter(a=>progress(a)[0]).length} of ${due.length} finished</p>`+(due.map(a=>{
   const [ok,text]=progress(a)
-  return `<div class="row line"><div><b>${esc(a.text)}</b><br>${tag(esc(text),ok?'good':'')}${a.note?'<pre>'+esc(a.note)+'</pre>':''}</div>${a.kind==='text'?ok?'':btn('Done','atick:'+a.id,'primary'):btn(ok?'Open':'Start','ago:'+a.id,ok?'':'primary')}</div>`
+  return `<div class="row line"><div><b>${esc(a.text)}</b><br>${tag(esc(text),ok?'good':'')}${a.note?'<pre>'+esc(a.note)+'</pre>':''}</div>${a.kind==='text'?ok?'':btn('Done','atick:'+a.id,'primary'):btn(ok?'Show':'Start','ago:'+a.id,ok?'':'primary')}</div>`
  }).join('')||'<p>No tasks assigned to you today.</p>')
  const next=mine.filter(a=>a.repeat==='once'&&a.date>s.today).sort((a,b)=>a.date.localeCompare(b.date))
  if(next.length)el.innerHTML+='<h2>Coming up</h2>'+next.map(a=>`<div class=line><b>${esc(a.text)}</b><br>${esc(a.date)}</div>`).join('')
@@ -43,10 +43,10 @@ document.addEventListener('change',e=>{if(e.target.id==='what')$('own').hidden=e
 async function teamAct(act,k){
  const u=people.find(x=>x.uid===k),a=given.find(x=>x.id===k)
  if(act==='mypass')return dialog('pform','Change my password','<label>Current password<input type=password name=old autocomplete=current-password required></label><label>New password (at least 10 characters)<input type=password name=next autocomplete=new-password minlength=10 required></label>')
- if(act==='ago'){window.scrollTo(0,0);if(a.kind==='form'){page='Forms';formId=a.key;period='Day'}else{z=+a.key;page=z===8?'Daily checks':'Zones'}return refresh()}
+ if(act==='ago'){window.scrollTo(0,0);if(a.kind==='form'){page='Forms';formId=a.key;period='Day';if(a.key==='F-02'&&setupList('units').length){await refresh();return round()}}else{z=+a.key;page=z===8?'Daily checks':'Zones'}return refresh()}
  if(act==='atick'){await tasks.tick(a);return refresh()}
  if(!m)throw Error('Manager only')
- if(act==='tnew')return dialog('tform','Add person',`<label>Name<input name=name required maxlength=60></label><label>Email<input type=email name=email required></label><label>Role<select name=role><option>Operator</option><option>Manager</option></select></label><label>Branch<select name=branch>${options(Object.entries(SITES).map(([x,v])=>[x,v[0]]),currentSite())}</select></label><p class=muted>Operators see only their own branch. Managers see and manage everything, including other managers.</p>`,'Create login')
+ if(act==='tnew')return dialog('tform','Add person',`<label>Name<input name=name required maxlength=60></label><label>Email<input type=email name=email required></label><label>Role<select name=role><option value=Operator>Operator</option><option value=Manager>Manager</option></select></label><label>Branch<select name=branch>${options(Object.entries(SITES).map(([x,v])=>[x,v[0]]),currentSite())}</select></label><p class=muted>Operators see only their own branch. Managers see and manage everything, including other managers.</p>`,'Create login')
  if(act==='anew')return assignForm(k)
  if(act==='adel')return ask('Remove this task?',a.text,()=>tasks.remove(k),'Remove')
  if(act==='trole'){const role=u.role==='Manager'?'Operator':'Manager';return ask('Make '+u.name+' '+(role==='Manager'?'a manager':'an operator')+'?',role==='Manager'?'Managers can manage all branches, people, tasks and records.':'They will only see their own branch.',()=>team.set(k,{role}),'Confirm')}

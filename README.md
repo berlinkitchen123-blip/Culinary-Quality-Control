@@ -4,6 +4,7 @@ Cleaning and disinfection checklists, issues, shift records and 256 training sho
 
 - `index.html`, `app.js`: the app. `store.js`: email/password sign-in and Firebase. `data.json`: zones, tasks, lessons.
 - `forms.js`: the online V16 HACCP forms, their limits and checks. F-12 and F-14 stay on paper until the database is locked.
+- `setup.js`: Setup lists, QR codes, fridge round, number pad. `i18n.js`: German. `sw.js`: opens the app without internet. Entries wait on the device (IndexedDB `haccp-queue`, see `store.js`) until they are sent.
 - Records: Firebase Realtime Database `quality-control-24`, under `/haccp`.
 - Videos: same database, `/haccp-videos/data/{id}`. Lesson n is clip n + 70; the other clips are the shift walkthrough.
 - Access: `/haccp/users`. Managers add people, roles, branches and tasks on the Team & tasks page (`team.js`). Passwords are never stored in the database or this repo.
